@@ -4,7 +4,8 @@ Images used:
   server: {{ include "grpc-demo.serverImage" . }}
   client: {{ include "grpc-demo.clientImage" . }}
 
-Client is configured to dial: {{ include "grpc-demo.serverAddr" . }}
+Client is configured to dial (hardcoded in go-client/main.go):
+  greeter-server.{{ .Values.namespace.name }}.svc.cluster.local:{{ .Values.server.port }}
 
 Check rollout status:
   kubectl -n {{ .Values.namespace.name }} get pods

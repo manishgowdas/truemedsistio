@@ -18,7 +18,7 @@ server:
   image:
     repository: grpc-demo-server   # final image = <registry>/<repository>:<tag>
     tag: latest
-    pullPolicy: IfNotPresent
+    pullPolicy: Always
   replicaCount: 2
   port: 50051
   portName: grpc-greeter
@@ -35,14 +35,16 @@ client:
   image:
     repository: grpc-demo-client
     tag: latest
-    pullPolicy: IfNotPresent
+    pullPolicy: Always
   replicaCount: 1
+  port: 8080
+  portName: http
   resources:
     requests:
-      cpu: 50m
+      cpu: 100m
       memory: 64Mi
     limits:
-      cpu: 200m
+      cpu: 500m
       memory: 128Mi
 
 # EKS nodes with an IAM role that has ecr:GetAuthorizationToken /

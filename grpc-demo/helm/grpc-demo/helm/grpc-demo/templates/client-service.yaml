@@ -1,0 +1,19 @@
+# NOTE: go-client/main.go doesn't currently listen on any port -- it's a
+# pure outbound caller (see the earlier discussion on why the client didn't
+# have a Service originally). This Service is added for completeness /
+# future use (e.g. a health or metrics endpoint), but until the client
+# container actually binds to .Values.client.port, this Service won't have
+# anything live to route to.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.client.name }}
+  namespace: {{ .Values.namespace.name }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ .Values.client.name }}
+  ports:
+    - name: {{ .Values.client.portName }}
+      port: {{ .Values.client.port }}
+      targetPort: {{ .Values.client.port }}

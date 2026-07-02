@@ -12,6 +12,6 @@ RUN mvn clean package -DskipTests
 
 FROM eclipse-temurin:17-jre
 WORKDIR /app
-COPY --from=build /build/target/grpc-demo-server-1.0.0-shaded.jar app.jar
+COPY --from=build /build/java-server/target/grpc-demo-server-1.0.0.jar app.jar
 EXPOSE 50051
 ENTRYPOINT ["java", "-jar", "app.jar"]

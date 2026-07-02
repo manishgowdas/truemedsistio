@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log"
+	"sync/atomic"
 	"time"
 
 	hellopb "grpc-demo/go-client/proto"
@@ -19,6 +20,19 @@ import (
 // This only resolves when running inside the grpc-demo cluster/namespace --
 // it will NOT work for local (non-k8s) testing.
 const serverAddr = "greeter-server.grpc-demo.svc.cluster.local:50051"
+
+// Load-generation knobs. A single request every 15s barely registers on
+// `kubectl top` -- the JVM's idle footprint dwarfs it. Running many
+// concurrent workers hammering the server continuously produces enough
+// sustained load that the "hot" pod's CPU actually shows up as elevated
+// versus the idle one.
+const (
+	numWorkers    = 20
+	workerPause   = 50 * time.Millisecond
+	statsInterval = 10 * time.Second
+)
+
+var totalCalls uint64
 
 func main() {
 	// dns:/// + round_robin: gRPC resolves the Service DNS name itself and
@@ -42,11 +56,40 @@ func main() {
 
 	client := hellopb.NewGreeterClient(conn)
 
-	// 1. Unary call
-	callSayHello(client, "World")
+	// numWorkers goroutines share the same underlying connection (safe --
+	// gRPC connections are designed for concurrent use) and hammer SayHello
+	// in a tight loop. This is what generates enough sustained load to move
+	// the needle on `kubectl top pods`.
+	for i := 0; i < numWorkers; i++ {
+		go worker(client)
+	}
 
-	// 2. Server-streaming call
-	callSayHelloStream(client, "Streamer")
+	// Periodic summary so you don't have to eyeball a wall of per-call logs.
+	ticker := time.NewTicker(statsInterval)
+	defer ticker.Stop()
+	for range ticker.C {
+		log.Printf("total calls so far: %d", atomic.LoadUint64(&totalCalls))
+	}
+}
+
+func worker(client hellopb.GreeterClient) {
+	for {
+		callSayHelloQuiet(client, "World")
+		atomic.AddUint64(&totalCalls, 1)
+		time.Sleep(workerPause)
+	}
+}
+
+// Same as callSayHello but without per-call logging -- with numWorkers
+// goroutines running continuously, logging every call would flood stdout.
+// Errors still log immediately since those matter.
+func callSayHelloQuiet(client hellopb.GreeterClient, name string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	if _, err := client.SayHello(ctx, &hellopb.HelloRequest{Name: name}); err != nil {
+		log.Printf("SayHello failed: %v", err)
+	}
 }
 
 func callSayHello(client hellopb.GreeterClient, name string) {
@@ -55,7 +98,10 @@ func callSayHello(client hellopb.GreeterClient, name string) {
 
 	resp, err := client.SayHello(ctx, &hellopb.HelloRequest{Name: name})
 	if err != nil {
-		log.Fatalf("SayHello failed: %v", err)
+		// Log and continue rather than Fatalf -- a transient RPC failure
+		// shouldn't kill the whole process (and retrigger CrashLoopBackOff).
+		log.Printf("SayHello failed: %v", err)
+		return
 	}
 	log.Printf("Unary response: %s", resp.GetMessage())
 }
@@ -66,7 +112,8 @@ func callSayHelloStream(client hellopb.GreeterClient, name string) {
 
 	stream, err := client.SayHelloStream(ctx, &hellopb.HelloRequest{Name: name})
 	if err != nil {
-		log.Fatalf("SayHelloStream failed: %v", err)
+		log.Printf("SayHelloStream failed: %v", err)
+		return
 	}
 
 	for {
@@ -75,7 +122,8 @@ func callSayHelloStream(client hellopb.GreeterClient, name string) {
 			break
 		}
 		if err != nil {
-			log.Fatalf("stream error: %v", err)
+			log.Printf("stream error: %v", err)
+			return
 		}
 		log.Printf("Stream response: %s", reply.GetMessage())
 	}
