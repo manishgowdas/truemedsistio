@@ -1,0 +1,6 @@
+apiVersion: v2
+name: grpc-demo
+description: Java gRPC server + Go gRPC client test setup
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

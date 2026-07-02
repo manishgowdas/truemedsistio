@@ -1,0 +1,11 @@
+grpc-demo chart deployed into namespace: {{ .Values.namespace.name }}
+
+Images used:
+  server: {{ include "grpc-demo.serverImage" . }}
+  client: {{ include "grpc-demo.clientImage" . }}
+
+Client is configured to dial: {{ include "grpc-demo.serverAddr" . }}
+
+Check rollout status:
+  kubectl -n {{ .Values.namespace.name }} get pods
+  kubectl -n {{ .Values.namespace.name }} logs -l app={{ .Values.client.name }} -c {{ .Values.client.name }}

@@ -1,0 +1,54 @@
+namespace:
+  name: grpc-demo   # must match the namespace hardcoded in go-client/main.go
+  create: true
+
+# ---------------------------------------------------------------------------
+# Fill in your AWS account ID + region below, or override at install time
+# with --set ecr.accountId=... --set ecr.region=...
+# ---------------------------------------------------------------------------
+ecr:
+  accountId: "123456789012"
+  region: "us-east-1"
+  # Full registry host, derived by default from accountId/region:
+  #   <accountId>.dkr.ecr.<region>.amazonaws.com
+  registry: ""   # leave blank to auto-derive; set explicitly to override
+
+server:
+  name: greeter-server   # must match the name hardcoded in go-client/main.go
+  image:
+    repository: grpc-demo-server   # final image = <registry>/<repository>:<tag>
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicaCount: 2
+  port: 50051
+  portName: grpc-greeter
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+client:
+  name: greeter-client
+  image:
+    repository: grpc-demo-client
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+# EKS nodes with an IAM role that has ecr:GetAuthorizationToken /
+# ecr:BatchGetImage / ecr:GetDownloadUrlForLayer can pull from ECR with NO
+# imagePullSecrets needed. Only set this if you're using static credentials
+# instead (e.g. via `kubectl create secret docker-registry`).
+imagePullSecrets: []
+# imagePullSecrets:
+#   - name: ecr-registry-secret

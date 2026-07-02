@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.client.name }}
+  namespace: {{ .Values.namespace.name }}
+  labels:
+    app: {{ .Values.client.name }}
+spec:
+  replicas: {{ .Values.client.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ .Values.client.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.client.name }}
+    spec:
+      {{- if .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml .Values.imagePullSecrets | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ .Values.client.name }}
+          image: "{{ include "grpc-demo.clientImage" . }}"
+          imagePullPolicy: {{ .Values.client.image.pullPolicy }}
+          # NOTE: the server address is hardcoded in go-client/main.go
+          # (greeter-server.grpc-demo.svc.cluster.local:50051), not
+          # configured via env var. If you change the namespace or server
+          # name in values.yaml, update the const in main.go and rebuild
+          # the image to match.
+          resources:
+            {{- toYaml .Values.client.resources | nindent 12 }}

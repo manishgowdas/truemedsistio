@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package hello;
+
+option java_multiple_files = true;
+option java_package = "com.example.grpc";
+option java_outer_classname = "HelloProto";
+option go_package = "grpc-demo/go-client/proto;hellopb";
+
+// The Greeter service definition.
+service Greeter {
+  // Sends a greeting (unary RPC)
+  rpc SayHello (HelloRequest) returns (HelloReply);
+
+  // Sends a stream of greetings (server-streaming RPC) - handy for testing
+  rpc SayHelloStream (HelloRequest) returns (stream HelloReply);
+}
+
+message HelloRequest {
+  string name = 1;
+}
+
+message HelloReply {
+  string message = 1;
+}
